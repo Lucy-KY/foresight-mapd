@@ -1,0 +1,24 @@
+# Test run of the speed re-tuning (design: results/summary/retune_speed.md) on narrow_corridor.map.
+# Parameters selected from results/retune_speed_narrow_corridor.csv by the rule in the design.
+#
+#   python experiments/run.py experiments/configs/retune_speed_test_narrow_corridor.toml --out results/retune_speed_test_narrow_corridor.csv --jobs 8
+
+map = "maps/narrow_corridor.map"
+n_tasks = 500
+agents = [10, 30, 50]
+arrival_rates = [0.2, 1, 5]
+seeds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+[methods.heatmap]
+lam = 0.5
+eta = 0.95
+
+[methods.foresight_st]
+lam = 1.0
+delta = 10
+
+[methods.foresight_std]
+lam = 1.0
+delta = 10
+mu = 0.5
+delta_dir = 10
