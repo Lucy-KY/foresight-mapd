@@ -2,6 +2,8 @@
 % \input{results} from the main report. Every number below comes from
 % results/summary/final.md (python experiments/final_figures.py); the table and
 % figures are generated files, so rerun that script rather than editing them.
+% Three follow-up studies, each pre-registered in git before its runs:
+% lanes_tuned.md (experiments/lanes_tuned.py), heavier_load.md and retune_speed.md.
 % TODO(Sicheng): \label{sec:sensitivity} and \label{sec:lanes} are referenced
 % below for the matched-window and lane studies; adjust if your labels differ.
 
@@ -37,9 +39,11 @@ paired.
 
 \paragraph{Every congestion cost removes about half of the head-on encounters.}
 Every path cost lowers head-on encounters in all 90 of 90 pairs on both maps
-(Fig.~\ref{fig:headon}): by 39--53\% on \texttt{warehouse\_small} and by
-50--54\% on \texttt{narrow\_corridor}, except M3 there ($-15.5\%$). The tuned
-time-resolved costs M4 and M5 are among the largest reductions on both maps.
+(Fig.~\ref{fig:headon}), except M3 on \texttt{narrow\_corridor} (87 of 90):
+by 39--53\% on \texttt{warehouse\_small} and by 50--54\% on
+\texttt{narrow\_corridor}, except M3 there ($-15.5\%$). The tuned
+time-resolved costs M4 and M5 are among the largest reductions on both maps,
+together with the history heatmap M2.
 Fig.~\ref{fig:visits} shows where the traffic goes in one run: M5 moves traffic
 off the central cross-aisle of \texttt{warehouse\_small} and spreads visits
 more evenly (visit Gini 0.61 for TP, 0.56 for M5).
@@ -60,8 +64,8 @@ more evenly (visit Gini 0.61 for TP, 0.56 for M5).
   \label{fig:headon}
 \end{figure}
 
-\paragraph{Fewer encounters do not mean faster delivery; robots wait instead.}
-Path costs change the mean service time by at most 2\%. On
+\paragraph{At normal load, fewer encounters do not mean faster delivery.}
+At 10--50 agents, path costs change the mean service time by at most 2\%. On
 \texttt{warehouse\_small} M2--M5 are slightly but significantly faster than TP
 ($-0.9\%$ to $-1.9\%$) and also lower the 95th percentile ($-0.5\%$ to
 $-1.5\%$); on \texttt{narrow\_corridor} none of them differs significantly from
@@ -70,7 +74,18 @@ TP, and Highway is no faster on \texttt{warehouse\_small} and slower on
 13.5--57\% on \texttt{warehouse\_small} and by 101--145\% on
 \texttt{narrow\_corridor} for every method except M3. Agents trade a head-on
 encounter for waiting before an aisle, which leaves the service time almost
-unchanged.
+unchanged. This is the opposite of what we expected in the proposal, where we
+predicted fewer wait actions.
+
+\paragraph{Under heavy load, the path costs make delivery faster.}
+In a follow-up with 100, 120 and 150 agents (1 and 5 tasks per step, test seeds,
+60 pairs per map; the maps have 152 start cells), M4 lowers the mean service
+time on \texttt{narrow\_corridor} by 2.9\% against TP and the 95th percentile by
+2.5\% (45 and 43 of 60 pairs, $p<10^{-3}$); M5 by 2.7\% and 1.7\%. On
+\texttt{warehouse\_small} the gain stays small (M5 $-0.5\%$, $p=0.03$). Together
+with the 80-agent runs ($-2.5\%$ for M4 on \texttt{narrow\_corridor}), this
+supports the hypothesis of our proposal that the benefit appears where density
+is high and aisles are narrow, though it is smaller than we expected.
 
 \paragraph{Contribution 1: timing matters for encounters, not for service time.}
 With tuned parameters, M4 removes more encounters than M3 on both maps
@@ -80,31 +95,53 @@ for M3 and M4 on \texttt{narrow\_corridor} (2 vs.\ $\delta=2$, i.e.\ 5 steps),
 so the matched-window comparison in Section~\ref{sec:sensitivity} isolates the
 effect of timing. The two do not differ in service time.
 
-\paragraph{Contribution 2: the direction term helps on the warehouse, and no lanes form.}
+\paragraph{Contribution 2: the direction term removes more encounters, and forms lanes when tuned for them.}
 M5 is M4 plus the direction term, so we pair the two directly. On
 \texttt{warehouse\_small} M5 has 5.4\% fewer head-on encounters than M4 (fewer
 in 59 of 90 pairs, $p<10^{-5}$) and waits 6.9\% less ($p<10^{-6}$), at the same
-mean service time ($-0.1\%$, not significant). At 80 agents the encounters drop
-by 11.5\% (19 of 20 pairs) and the mean service time by 1.2\% ($p=0.017$). On
-\texttt{narrow\_corridor} the two do not differ on any metric (head-on
-$+0.1\%$, service $+0.1\%$, both not significant). The direction term does not
-work the way it was motivated, however: no one-way lanes form on either map,
-not even side by side on the three-row aisles of \texttt{warehouse\_small}
-(Section~\ref{sec:lanes}). Agents avoid each other by timing, waiting until
-oncoming traffic has passed, rather than by sorting into directions. The term
-costs 36--48\% more planning time than M4.
+mean service time ($-0.1\%$, not significant). The encounter advantage holds
+under heavy load: $-11.5\%$ at 80 agents (19 of 20 pairs) and $-9.0\%$ at
+100--150 agents (54 of 60 pairs), where the two have the same service time
+($-0.4\%$). On \texttt{narrow\_corridor} the two do not differ at these
+parameters. At the parameters chosen for service time ($\delta_d=2$), no one-way
+lanes form (Section~\ref{sec:lanes}): a robot sees an oncoming robot only just
+before they would meet, so it waits rather than choosing another direction.
+A follow-up tuned $\mu$ and $\delta_d$ for the lane metric itself, on the tuning
+seeds, and tested once (Fig.~\ref{fig:lanestuned}). With $\mu=8$ and
+$\delta_d=10$--20, lanes do form: on \texttt{narrow\_corridor} the lane share
+rises from 0.626 (M4) to 0.652 (35 of 40 pairs), above the 0.643 of the
+hand-drawn Highway, with 7.7\% fewer encounters; on \texttt{warehouse\_small}
+opposing flows move into separate rows (segregation 0.047 to 0.066, 37 of 40
+pairs, about half-way to Highway), with 19\% fewer encounters, 22\% less
+waiting and the same service time. These lanes are short-lived: the majority
+direction of an aisle changes as often between 50-step windows as under TP.
+Stronger, lasting lanes ($\mu=32$) are possible but cost 11\% service time on
+\texttt{narrow\_corridor}. The term costs 36--48\% more planning time than M4.
 
-\paragraph{Looking forward does not beat looking backward.}
-Compared directly with the tuned history heatmap M2 on the same pairs, M4 and
-M5 are slightly slower on \texttt{warehouse\_small} ($+1.0\%$ and $+0.9\%$
-mean service time, both significant) and indistinguishable on
-\texttt{narrow\_corridor} ($+0.4\%$, not significant), where they have 4\%
-fewer head-on encounters than M2 but wait 3\% more. Under heavier load (80
-agents at 1 and 5 tasks per step, 20 pairs per map) M4 and M5 do lower the mean
-and 95th-percentile service time on \texttt{narrow\_corridor} ($-2.5\%$ and
-$-3.2\%$ for M4), but M2 does as well ($-3.0\%$ and $-3.4\%$). The forecast in
-the token is exact, yet in these warehouses recent history predicts congestion
-about as well.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../results/summary/lanes_tuned.png}
+  \caption{Lane formation on the test seeds (30 and 50 agents, 1 and 5 tasks per
+  step, 40 runs per method). M5-lane: direction term tuned for lanes with the
+  service time at most 2\% above M4's; M5-max: strongest lanes in the grid.
+  Dashed: Highway with hand-drawn one-way aisles. Whiskers: 95\% CI.}
+  \label{fig:lanestuned}
+\end{figure}
+
+\paragraph{Looking forward matches looking backward, without needing history.}
+With the parameters of the final experiment, M4 and M5 were about 1\% slower
+than the tuned history heatmap M2 on \texttt{warehouse\_small} ($+1.0\%$ and
+$+0.9\%$) and as fast on \texttt{narrow\_corridor} ($+0.4\%$), where they had 4\%
+fewer head-on encounters than M2. The gap on \texttt{warehouse\_small} came from
+the tuning: M2 was chosen by service time alone, M4 and M5 by the least waiting
+among near-best settings, and their grid stopped at $\delta=10$. Re-tuned by
+M2's own rule on a wider grid (tuning seeds, then one test run), M4 and M5
+deliver as fast as M2 on both maps (mean service time within 0.3\% of M2's,
+90 pairs per map). With the final-experiment parameters, M4 also plans 13--29\% faster per timestep than M2. The
+forecast needs no history: it is read from the token, so it is available from
+the first timestep. In these warehouses, where traffic is steady, recent
+history predicts congestion about as well, so the two reach the same service
+time.
 
 \paragraph{Assignment helps more than routing.}
 Choosing tasks with $S_{ij}$ instead of the nearest pickup lowers the mean
