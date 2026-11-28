@@ -181,15 +181,56 @@ def cmd_summarize(args):
     print("\n".join(lines))
 
 
+# Highway on the same test seeds and configurations: pooled mean of the per-configuration
+# means in lanes.md / lanes_warehouse.md (equal runs per configuration).
+HIGHWAY = {"narrow_corridor": 0.643, "warehouse_small": 0.081}
+FIG_COLORS = {"TP": "#52514e", "M4": "#2a78d6", "M5": "#eb6834", "M5-lane": "#1baf7a", "M5-max": "#eda100"}
+
+
+def cmd_figure(args):
+    from matplotlib.figure import Figure
+
+    fig = Figure(figsize=(10, 3.6), dpi=150)
+    axes = fig.subplots(1, 2)
+    titles = {"narrow_corridor": "narrow_corridor · lane share L (1 = one-way)",
+              "warehouse_small": "warehouse_small · row segregation S"}
+    for ax, m in zip(axes, ["narrow_corridor", "warehouse_small"]):
+        df = pd.read_csv(OUT / f"{m}_test.csv")
+        col = METRIC[m]
+        labels = list(FIG_COLORS)
+        means, cis = [], []
+        for lab in labels:
+            v = df[df["label"] == lab][col]
+            means.append(v.mean())
+            cis.append(1.96 * v.std(ddof=1) / np.sqrt(len(v)))
+        x = np.arange(len(labels))
+        ax.bar(x, means, width=0.62, color=[FIG_COLORS[l] for l in labels], yerr=cis, capsize=3,
+               error_kw={"elinewidth": 1.2, "ecolor": "#222"})
+        ax.axhline(HIGHWAY[m], color="#8a8780", ls="--", lw=1.5)
+        ax.text(-0.45, HIGHWAY[m], "Highway (hand-drawn lanes)", ha="left", va="bottom",
+                fontsize=9, color="#55534e")
+        for xi, mv, ci in zip(x, means, cis):
+            ax.text(xi + 0.33, mv, f"{mv:.3f}", ha="left", va="center", fontsize=9, color="#222")
+        ax.set_xticks(x, labels)
+        ax.set_ylim(*((0.5, 0.8) if m == "narrow_corridor" else (0.0, 0.09)))
+        ax.set_title(titles[m], loc="left", fontsize=10.5)
+        for s in ["top", "right"]:
+            ax.spines[s].set_visible(False)
+    fig.tight_layout()
+    out = Path("results/summary/lanes_tuned.png")
+    fig.savefig(out)
+    print(out)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ["tune", "test", "summarize"]:
+    for name in ["tune", "test", "summarize", "figure"]:
         p = sub.add_parser(name)
-        p.add_argument("--map", choices=sorted(DENSITY), required=True)
+        p.add_argument("--map", choices=sorted(DENSITY), required=name != "figure")
         p.add_argument("--jobs", type=int, default=8)
     args = ap.parse_args()
-    {"tune": cmd_tune, "test": cmd_test, "summarize": cmd_summarize}[args.cmd](args)
+    {"tune": cmd_tune, "test": cmd_test, "summarize": cmd_summarize, "figure": cmd_figure}[args.cmd](args)
 
 
 if __name__ == "__main__":
